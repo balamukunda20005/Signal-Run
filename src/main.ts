@@ -140,6 +140,7 @@ function show(id: string, fromPop?: boolean) {
   if (id === 'intro') renderIntro();
   if (id === 'enter') renderEnter();
   card.classList.toggle('playing', id === 'game');
+  document.documentElement.dataset.page = id;   // lets CSS place the tagline per page (under the card on the leaderboard)
   document.documentElement.classList.toggle('ingame', id === 'game');   // no pull-to-refresh or page scroll while playing
   if (id === 'game') requestAnimationFrame(resize);
   if (!fromPop) syncHash(id, id === 'over');
