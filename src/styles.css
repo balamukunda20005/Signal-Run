@@ -50,9 +50,11 @@ h2.big{font-size:clamp(52px,14vw,80px);font-weight:500;letter-spacing:-.06em;lin
 .cb:hover{transform:scale(1.05)}
 .cb svg{width:22px;height:22px}
 .cb.ghost{background:var(--t10);color:var(--ci)}
-.cbs{margin-left:auto;display:flex;gap:10px;flex:none}
+.cbs{margin-left:auto;display:flex;gap:8px;flex:none}
+.cbs .cb{width:48px;height:48px}   /* smaller than play, still a 48px tap target */
+.cbs .cb svg{width:20px;height:20px}
 .cb[hidden]{display:none}
-@media (max-width:380px){.cbs .cb{width:52px;height:52px}}
+@media (max-width:480px){#playLabel{font-size:15px;line-height:1.3}#playSub{font-size:12.5px}}
 .wpill{height:44px;padding:0 20px;border-radius:999px;background:var(--btn);color:var(--btni);font-size:14px;font-weight:500}
 .wpill.ghost{background:var(--t10);color:var(--ci)}
 .spacer{flex:1;min-height:24px}
