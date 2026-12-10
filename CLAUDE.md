@@ -34,7 +34,9 @@ src/analytics.ts     GA4 (gtag.js), loaded only when VITE_GA_ID is set; track() 
 src/styles.css       all CSS (design tokens, light/dark via light-dark(), animations)
 src/assets.json      27 signal SVGs (badges) + 3 booster colours/glyphs
 index.html           markup for every page/section (sections toggled by show(id))
-public/              icon.svg, apple-touch-icon.png, icon-192/512.png (PWA)
+public/              icon.svg, apple-touch-icon.png, icon-192/512.png (PWA), og.png (link-preview image)
+social/og.html, og.ts  the link-preview image (1200×630) as a page; `npm run og` saves it to public/og.png
+scripts/og.mjs       starts a temporary dev server and screenshots social/og.html with headless Chrome
 worker/src/index.ts  Cloudflare Worker API (entry, runs, replay, leaderboard, admin)
 worker/migrations/   D1 schema (0001_init.sql, 0002_checkpoint.sql adds runs.checkpoint_at)
 worker/wrangler.toml Worker config: D1 binding, ALLOWED_ORIGINS, OPENS_AT, CLOSES_AT, ENTRIES_PER_IP_PER_DAY
@@ -60,6 +62,7 @@ npm run typecheck                             # game + worker
 node --experimental-strip-types tests/api.e2e.ts  # needs api:dev running
 npm run build                                 # production build → dist/
 npm run build:preview                         # single-file offline build → dist-preview/index.html
+npm run og                                    # re-save public/og.png after editing social/og.html (needs Google Chrome)
 npm run api:migrate                           # apply migrations to the REMOTE D1
 npm run api:deploy                            # deploy the Worker
 npx wrangler pages deploy dist --project-name signal-run   # deploy the game
@@ -204,6 +207,7 @@ Local testing gotchas:
 - **Terms:** `TERMS_HTML` in src/main.ts, version `draft-2026-12-10`. It's the handoff text, with section 4 changed for no email verification (one entry per person). The placeholders shown in `<mark>` are the launch date/time, closing time and zone, claim period and contact email; a privacy policy link is still needed too. Legal must approve before launch.
 
 ## Design system
+- **Link preview (og.png):** snake of real signals rising from the bottom toward a Gold Ring, light page; "signal run" / "one last best" with tiny labels (swipe · collect · repeat, by Ultrahuman, [year]) and a bottom row (collect signals, a snake game by Ultrahuman, competition closes {date from VITE_CLOSES_AT}). Inspired by an editorial poster reference (chosen 10 Dec: direction C, light, "one last best"). The `og:`/`twitter:` tags in index.html use `__SITE__`, filled with `VITE_GAME_URL` at build (vite.config.ts); `og.png` is left out of the offline cache. When the domain or closing date changes: `npm run og`, rebuild, redeploy (sites like WhatsApp and LinkedIn cache previews for a while).
 - **Look:** inspired by dialed.gg: a white or near-black page, one card, and the signal colours as the only colour. Geist Sans (self-hosted via @fontsource), lowercase headings, tight letter-spacing, and pill buttons.
 - **Tokens:** set in `:root` with `light-dark()` (`--bg --ink --cd --ci --c60 --c75 --t06 --t10 --btn --btni --dash --edge --sedge --board …`).
 - **Themes:** the theme follows the phone until the player chooses one (`store.theme`, `data-theme` on `<html>`).

@@ -14,7 +14,8 @@
     "api:migrate:local": "wrangler d1 migrations apply signal-run --local --config worker/wrangler.toml",
     "api:migrate": "wrangler d1 migrations apply signal-run --remote --config worker/wrangler.toml",
     "api:deploy": "wrangler deploy --config worker/wrangler.toml",
-    "bot": "node --experimental-strip-types tests/bot.ts"
+    "bot": "node --experimental-strip-types tests/bot.ts",
+    "og": "node scripts/og.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",
