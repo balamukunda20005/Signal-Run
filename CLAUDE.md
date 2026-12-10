@@ -228,7 +228,7 @@ Local testing gotchas:
 10. **After the close:** run `POST /api/admin/finalize` (settles runs dealt but never sent back, from their last checkpoint), then check the winners with `/api/admin/top` and `/api/admin/runs/:id`, review duplicates and flags, then email the top 5.
 11. **Name moderation:** the blocklist in the worker is short. Review leaderboard names, and use `/api/admin/rename` or `/api/admin/ban` as needed. Renaming to a name another player holds returns 409 `name_taken` (fixed 10 Dec).
 12. **npm audit:** 4 moderate advisories in glob/minimatch through vite-plugin-pwa → workbox-build. They're build-time only and not shipped. **Don't** run `npm audit fix --force`; it flip-flops the vite-plugin-pwa version. Wait for an upstream update.
-13. **Version control:** the project folder is not a git repository yet, so there's no history or backup. Set one up before the launch changes.
+13. ~~**Version control.**~~ Done 10 Dec: private GitHub repo `balamukunda20005/Signal-Run` (branch `main`), owned by Mukund's work GitHub account. The repo uses the **SHA-256** object format, so clone it with a recent git (2.45+). Before launch, transfer it to Ultrahuman's GitHub organisation if engineering or IT asks (the history moves with it). Secrets are not in the repo: `worker/.dev.vars` and `.env.*` (except `.env.example`) are ignored.
 
 ## Rules for changing things
 - **Changing anything in shared/** (rules or the order of RNG use): bump `RULES_VERSION`, rerun `npm test`, and never do it while the competition is open. In-flight runs are refused with `rules_changed`.
