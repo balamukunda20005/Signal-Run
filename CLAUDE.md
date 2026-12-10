@@ -87,7 +87,7 @@ Local testing gotchas:
 - **Boosters and Rings** are DOM elements (`#items`) with CSS animations: bob, shadow, ripple at 1.2× (kept small on purpose so players don't think touching the ripple collects them), glint, and a blink when ending. The `Map<item, el>` is stored as `S.els`.
 - **Input:** swipe anywhere (document touch handlers; ≥20px), arrow keys or WASD. There's a 3-deep turn queue, and reversals and repeats are rejected.
 - **State:** stored in localStorage under `signalrun-live` (online builds) or `signalrun-v4` (offline). Store versions: `SESS_V`, `OB_V`, `PRAC_V`. Bump them to reset saved state after a rule or copy change.
-- **Pages:** sections are toggled by `show(id)`: intro, game, over, session (my runs), how, terms, enter, leaders. Hash routing uses `HASH`/`FROM_HASH`. The back button pauses during a run.
+- **Pages:** sections are toggled by `show(id)`: intro, game, over, session (my runs), how, terms, enter, leaders. `show()` also sets `data-page` on `<html>`, so CSS can style one page (e.g. the header tagline is hidden on the leaderboard page). Hash routing uses `HASH`/`FROM_HASH`. The back button pauses during a run.
 - **Onboarding:** 5 screens (`OB_STEPS`); the last is the terms, with a mandatory checkbox. The guide replays from the menu ("quick tutorial").
 - **Online compete flow:**
   1. If there's no token, show the entry form.
@@ -171,7 +171,9 @@ Local testing gotchas:
 
 ## Copy (from the "Signal Run Final Handoff v3", applied 9 Dec)
 - **Names:** Signals, Rings (Space Silver · Bionic Gold · Aster Black · Raw Titanium), Boosters, Runs, Practice / Compete.
-- **Header:** "Collect all four Ultrahuman Rings. Beat your personal best."
+- **Header:** "Collect all four Ultrahuman Rings. Beat your personal best." On the leaderboard page this tagline sits under the "leaderboard" heading instead of in the header.
+- **Play button:** Practice "start practice"; Compete "let’s play" (also before entry; "enter the competition" was dropped), or "view final result", "competition closed", "opens soon".
+- **Leaderboard:** column headings Rank, Player, Rings, Score. No ranking-rule line under the board (the "Most Rings in one run, then the highest score." line was removed). The player's own line ("You’re in the top 200" + best run) shows only outside the top 100: top 200 to top 500 in hundreds, then a percentage of all players (`rankBand()`).
 - **Onboarding:**
   1. Remember Snake?
   2. Good things come in fours.
@@ -188,7 +190,9 @@ Local testing gotchas:
 - **Prize lines** (shown only with `VITE_SHOW_PRIZE=true`):
   - "Finish in the top five on the leaderboard to win an Ultrahuman Ring PRO."
   - "Five runs. Five Ultrahuman Ring PROs to win."
-- **Share text** ("copy result"): "Signal Run by Ultrahuman / {score} points / {n}/4 Ultrahuman Rings collected / Think you can beat my score? / {VITE_GAME_URL}".
+- **Share result** (My runs page, after all five runs): `drawCard()` in src/main.ts draws one 1080×1920 story image of the best run, in the player's theme, styled as a collectible card: corners "signal run" / "2026"; the onboarding's light art panel with six signals, the snake head and the four Rings; tabs "best of five" and "{n}/4 Ultrahuman Rings"; "{score} points"; the player's name; a stats box with "Signals collected" and "Leaderboard" (#N in the top 100, "Top 200"…"Top 500", then "Top N%"; "Best combo" when there's no rank); footer "Think you can beat it?". A preview dialog (`#shareDlg`) opens the phone's share sheet (`navigator.share` with the file), or saves the image and copies the text where images can't be shared. Caption: "Signal Run by Ultrahuman / {score} points / {n}/4 Ultrahuman Rings collected / Think you can beat my score?".
+  - **No link** on the card or in the caption until the official Ultrahuman domain is live (owner's call, 10 Dec). Add it back then.
+  - Only the best-run card is shared for now (team feedback); an all-five-runs card and a background trail of signals were tried and dropped.
 - **Terms:** `TERMS_HTML` in src/main.ts, version `draft-2026-12-10`. It's the handoff text, with section 4 changed for no email verification (one entry per person). The placeholders shown in `<mark>` are the launch date/time, closing time and zone, claim period and contact email; a privacy policy link is still needed too. Legal must approve before launch.
 
 ## Design system
@@ -197,6 +201,7 @@ Local testing gotchas:
 - **Themes:** the theme follows the phone until the player chooses one (`store.theme`, `data-theme` on `<html>`).
 - **Ring finishes:** silver `#B4BCC4`, gold `#D9A43C`, black `#2C2C30` (light outline in dark mode), titanium `#857D72` (warm grey, so it reads differently from silver).
 - **Mobile:** no pull-to-refresh, scrolling or double-tap zoom during play (`html.ingame`). There's a landscape layout, a hamburger menu on small screens, a screen-reader live region (`#sr`) and optional vibration.
+- **Start screen:** the leaderboard (podium icon) and how-to ("?") are round 48px icon buttons beside the play button (`.cbs`); on phones (≤480px) the play label is 15px so the row stays uncluttered.
 
 ## Deployment (as of 10 Dec 2026)
 - **Cloudflare account:** "Default account", currently Mukund's own, used for testing. Before the public launch, move the project to Ultrahuman's company Cloudflare account; that means repeating the deploy steps there, because test data doesn't carry over.
@@ -209,7 +214,7 @@ Local testing gotchas:
 ## Outstanding tasks
 1. ~~**Finish the first deploy.**~~ Done (checked 10 Dec): `/api/health` returns `{"ok":true,"rules":1}`, and `ALLOWED_ORIGINS` is `https://signal-run.pages.dev` on the deployed Worker.
 2. **Phone smoke test on the live site** (not done yet; the live leaderboard had 0 players on 10 Dec). The Turnstile box not appearing was fixed and deployed on 10 Dec (see the pitfalls below). A phone that visited before may show the old build on its first load, because the service worker serves its saved copy; reload once more. practice run, Compete entry (Turnstile shows), one run ("Saved. Your leaderboard rank"), leaderboard. Then check `/api/admin/top` for `flags: null`.
-3. **Clear the test data** before sharing: `npx wrangler d1 execute signal-run --remote --config worker/wrangler.toml --command "DELETE FROM runs; DELETE FROM tokens; DELETE FROM players; DELETE FROM limits;"`. (Done once on 10 Dec; repeat before the real launch.) Browsers that played before a clear reset themselves: the 401 from `/api/me` (or an online build with no token) clears the local copy of the compete runs (`signedOut()` in src/main.ts), so they see "enter the competition · 5 runs left" after one reload.
+3. **Clear the test data** before sharing: `npx wrangler d1 execute signal-run --remote --config worker/wrangler.toml --command "DELETE FROM runs; DELETE FROM tokens; DELETE FROM players; DELETE FROM limits;"`. (Done once on 10 Dec; repeat before the real launch.) Browsers that played before a clear reset themselves: the 401 from `/api/me` (or an online build with no token) clears the local copy of the compete runs (`signedOut()` in src/main.ts), so they see "let’s play · 5 runs left" after one reload.
 4. **Custom domain** (for trust and branding; IT owns the ultrahuman.com DNS), for example signalrun.ultrahuman.com. When it's set up:
    - add it to Pages → Custom domains;
    - add it to the Turnstile hostnames;
@@ -274,4 +279,6 @@ Local testing gotchas:
     - `POST /api/admin/finalize` settles runs never sent back.
     - Dark mode: the "end run" button text is now dark on the light board.
     - Live test data checked: the database was already empty.
+  - UI tidy-ups (deployed and pushed): capitalised leaderboard headings; rank line only outside the top 100; leaderboard as a podium icon button next to "?"; smaller start-row buttons and label on phones; Compete button says "let’s play"; tagline under the leaderboard heading; "Most Rings in one run…" line removed.
+  - Share result: "copy result" became "share result", which shares a collectible-style story card of the best run (see Copy).
   - Handover doc for the product team: "Signal Run handover" (Claude Doc, https://claude.ai/artifact/RW2CyLa1gZxiXt9aKNqmNb): overview, features, tech stack, Cloudflare setup, database, edge cases, open items.

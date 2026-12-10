@@ -14,7 +14,7 @@ import { api, ONLINE, setToken, ApiError, type Me, type ServerRun } from './api.
 const BADGES: { id: string; color: string; svg: string }[] = ASSETS.badges;
 const BOOST: Record<BoostType, { color: string; glyph: string }> = ASSETS.boost as any;
 const SHOW_PRIZE = import.meta.env.VITE_SHOW_PRIZE === 'true';
-const GAME_URL: string = import.meta.env.VITE_GAME_URL || '';
+const GAME_URL: string = import.meta.env.VITE_GAME_URL || '';   // not shown when sharing until the official Ultrahuman domain is live
 const TURNSTILE_KEY: string = import.meta.env.VITE_TURNSTILE_SITEKEY || '';
 // The competition's closing time, e.g. 2026-12-31T23:59:59+05:30. Must match CLOSES_AT in worker/wrangler.toml,
 // which is what the server actually enforces. Used by the terms and the leaderboard's "Competition closes…" line.
@@ -721,12 +721,129 @@ function renderSession() {
   $('#sesBack').hidden = ss.done;
   $('#copied').textContent = '';
 }
-$('#copyBtn').addEventListener('click', async () => {
+// ---------- share card ----------
+// One story-sized image (1080×1920) of the best run, drawn on a canvas in the player's theme, styled as a collectible card:
+// an art panel (like the onboarding) with signals and the four Rings, then the score, the name and two stats.
+// Nothing is uploaded; the phone's share sheet sends the image.
+const CW = 1080, CH = 1920;
+const shareText = (br: RunRec) => `Signal Run by Ultrahuman\n${br.score.toLocaleString()} points\n${br.rings}/4 Ultrahuman Rings collected\n\nThink you can beat my score?`;
+// Leaderboard standing: exact rank inside the top 100, then bands, then a percentage (same rule as the leaderboard page).
+function cardRank(): string {
+  if (!ONLINE || !store.token || !me || !me.rank) return '';
+  if (me.rank <= 100) return `#${me.rank}`;
+  if (me.rank <= 500) return `Top ${Math.ceil(me.rank / 100) * 100}`;
+  return `Top ${Math.max(1, Math.ceil(me.rank / Math.max(me.players, me.rank) * 100))}%`;
+}
+async function drawCard(): Promise<HTMLCanvasElement> {
+  try { await Promise.all([document.fonts.load('500 100px "Geist Sans"'), document.fonts.load('400 100px "Geist Sans"')]); } catch (e) { /* system font */ }
+  const dark = darkNow(), br = bestRun()!, name = ONLINE ? store.me?.name || '' : '', rank = cardRank();
+  const C = dark
+    ? { bg: '#0B0B0B', card: '#161616', ink: '#F2F2F2', mute: 'rgba(255,255,255,.6)', box: 'rgba(255,255,255,.06)', line: 'rgba(255,255,255,.1)', art: '#F4F4F1' }
+    : { bg: '#F1F1EE', card: '#FFFFFF', ink: '#0D0D0D', mute: 'rgba(10,10,10,.56)', box: 'rgba(10,10,10,.045)', line: 'rgba(10,10,10,.08)', art: '#F1F1EC' };
+  const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH;
+  const g = cv.getContext('2d')!;
+  const text = (s: string, x: number, y: number, size: number, weight: 400 | 500, color: string, align: CanvasTextAlign = 'left', track = -.02) => {
+    g.font = `${weight} ${size}px "Geist Sans", Geist, -apple-system, system-ui, sans-serif`;
+    g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic';
+    if ('letterSpacing' in g) (g as any).letterSpacing = `${(size * track).toFixed(1)}px`;
+    g.fillText(s, x, y);
+  };
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => { g.fillStyle = fill; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  // the art panel is always light (like the onboarding and the game board), so Rings use their light-board edges
+  const ring = (name: RingName | null, x: number, y: number, size: number) => {
+    g.save(); g.translate(x, y); g.scale(size / 20, size / 20); g.translate(1, 1);
+    if (name) {
+      const p = new Path2D(RING_D); g.fillStyle = ringLook(name).a; g.fill(p, 'evenodd');
+      if (name === 'silver') { g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = .6; g.stroke(p); }
+    } else { g.beginPath(); g.arc(9, 9, 8, 0, Math.PI * 2); g.strokeStyle = 'rgba(10,10,10,.28)'; g.lineWidth = 1.2; g.setLineDash([2.2, 2.2]); g.stroke(); }
+    g.restore();
+  };
+  // the snake's head, as drawn in the game
+  const head = (x: number, y: number, s: number, body: string, eye: string, pupil: string) => {
+    box(x, y, s, s, s * .25, body);
+    for (const cy of [.344, .656]) {
+      g.fillStyle = eye; g.beginPath(); g.arc(x + s * .611, y + s * cy, s * .128, 0, Math.PI * 2); g.fill();
+      g.fillStyle = pupil; g.beginPath(); g.arc(x + s * .65, y + s * cy, s * .061, 0, Math.PI * 2); g.fill();
+    }
+  };
+
+  g.fillStyle = C.bg; g.fillRect(0, 0, CW, CH);
+  // corner labels (below Instagram's top bar, which covers about 250px)
+  text('signal run', 96, 320, 40, 500, C.ink, 'left', -.03);
+  text('2026', CW - 96, 320, 40, 400, C.mute, 'right');
+
+  // the card
+  const X = 120, Y = 410, W = 840, H = 1110;
+  box(X, Y, W, H, 64, C.card);
+  g.strokeStyle = C.line; g.lineWidth = 3; g.beginPath(); g.roundRect(X + 1.5, Y + 1.5, W - 3, H - 3, 63); g.stroke();
+  // art panel: a short snake of signals and the four Rings
+  const AX = X + 28, AY = Y + 28, AW = W - 56, AH = 600;
+  box(AX, AY, AW, AH, 44, C.art);
+  const ids = BADGES.slice(0, 6).map(b => b.id), s = 84, gap = 10, sw = 7 * s + 6 * gap, sx = (CW - sw) / 2, sy = AY + 150;
+  ids.forEach((id, i) => { const im = IMG[id]; if (im && im.complete && im.naturalWidth) g.drawImage(im, sx + i * (s + gap), sy, s, s); });
+  head(sx + 6 * (s + gap), sy, s, '#141414', '#FFFFFF', '#0A0A0A');
+  const rs = 132, rg = 30, rw = 4 * rs + 3 * rg, rx = (CW - rw) / 2;
+  RINGS.forEach((r, i) => ring(br.ringNames.includes(r.name) ? r.name : null, rx + i * (rs + rg), sy + s + 70, rs));
+  // tabs cut into the top and bottom edges of the art panel
+  const tab = (label: string, cy: number) => {
+    g.font = `500 38px "Geist Sans", Geist, -apple-system, system-ui, sans-serif`;
+    if ('letterSpacing' in g) (g as any).letterSpacing = '-0.8px';
+    const tw = g.measureText(label).width + 96;
+    box((CW - tw) / 2, cy - 46, tw, 92, 46, C.card);
+    text(label, CW / 2, cy + 13, 38, 500, C.ink, 'center');
+  };
+  tab('best of five', AY + 18);
+  tab(`${br.rings}/4 Ultrahuman Rings`, AY + AH - 18);
+
+  // score, then who
+  const L = X + 64;
+  text(`${br.score.toLocaleString()} points`, L, AY + AH + 150, 100, 500, C.ink, 'left', -.045);
+  head(L, AY + AH + 196, 56, C.ink, C.card, C.ink);
+  text(name || 'Signal Run by Ultrahuman', L + 80, AY + AH + 238, 40, 400, C.mute);
+
+  // two stats in a box, like the reference card's footer
+  const BX = X + 28, BY = Y + H - 28 - 170, BW = W - 56;
+  box(BX, BY, BW, 170, 40, C.box);
+  g.fillStyle = C.line; g.fillRect(CW / 2 - 1.5, BY + 36, 3, 98);
+  const stat = (label: string, value: string, x: number) => { text(label, x, BY + 66, 34, 400, C.mute); text(value, x, BY + 132, 54, 500, C.ink, 'left', -.03); };
+  stat('Signals collected', br.eaten.toLocaleString(), BX + 40);
+  stat(rank ? 'Leaderboard' : 'Best combo', rank || `${br.bestCombo}×`, CW / 2 + 40);
+
+  // footer (above Instagram's bottom bar)
+  text('Think you can beat it?', CW / 2, 1640, 54, 500, C.ink, 'center', -.03);
+  return cv;
+}
+const toBlob = (cv: HTMLCanvasElement) => new Promise<Blob>((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error('Could not make the image.'))), 'image/png'));
+
+let shareFile: File | null = null, shareUrl = '';
+async function openShare() {
   const br = bestRun(); if (!br) return;
-  const txt = `Signal Run by Ultrahuman\n${br.score.toLocaleString()} points\n${br.rings}/4 Ultrahuman Rings collected\n\nThink you can beat my score?${GAME_URL ? '\n' + GAME_URL : ''}`;
-  try { await navigator.clipboard.writeText(txt); $('#copied').textContent = 'copied'; }
-  catch (e) { $('#copied').textContent = txt; }
+  $('#shareMsg').textContent = '';
+  try {
+    const blob = await toBlob(await drawCard());
+    shareFile = new File([blob], 'signal-run.png', { type: 'image/png' });
+    if (shareUrl) URL.revokeObjectURL(shareUrl);
+    shareUrl = URL.createObjectURL(blob); ($('#shareImg') as HTMLImageElement).src = shareUrl;
+  } catch (e) { $('#copied').textContent = (e as Error).message; return; }
+  $('#shareGo').textContent = navigator.canShare && navigator.canShare({ files: [shareFile] }) ? 'share' : 'save image';
+  ($('#shareDlg') as HTMLDialogElement).showModal();
+}
+$('#shareGo').addEventListener('click', async () => {
+  const br = bestRun(); if (!br || !shareFile) return;
+  const file = shareFile, txt = shareText(br);
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: txt }); ($('#shareDlg') as HTMLDialogElement).close(); }
+    catch (e) { if ((e as Error).name !== 'AbortError') $('#shareMsg').textContent = 'Sharing didn’t work. Try saving the image instead.'; }
+    return;
+  }
+  // computers and browsers that can't share images: save the image and copy the text
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  try { await navigator.clipboard.writeText(txt); $('#shareMsg').textContent = 'Image saved. Text copied too.'; }
+  catch (e) { $('#shareMsg').textContent = 'Image saved.'; }
 });
+$('#shareClose').addEventListener('click', () => ($('#shareDlg') as HTMLDialogElement).close());
+$('#shareDlg').addEventListener('click', (e: MouseEvent) => { if (e.target === e.currentTarget) (e.currentTarget as HTMLDialogElement).close(); });   // tap outside to close
+$('#copyBtn').addEventListener('click', openShare);
 $('#toPractice').addEventListener('click', () => { store.mode = 'practice'; save(); refreshChrome(); show('intro'); });
 $('#resetBtn').addEventListener('click', () => { newSession(); S = null; mode = 'intro'; store.mode = 'comp'; save(); refreshChrome(); show('intro'); });   // testing only: offline builds
 

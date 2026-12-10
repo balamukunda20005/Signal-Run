@@ -282,3 +282,8 @@ footer{display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:0 m
 .lbme{display:flex;flex-direction:column;gap:2px;margin-top:14px}
 .lbme:empty{display:none}
 #tsBox{min-height:0}
+/* share result: preview the card, then share */
+#shareDlg{border:0;border-radius:28px;padding:24px;background:var(--cd);color:var(--ci);width:min(92vw,420px);box-sizing:border-box}
+#shareDlg::backdrop{background:rgba(0,0,0,.55)}
+.shh{margin:0 0 14px;font-size:20px;font-weight:500;letter-spacing:-.03em}
+.shimg{display:block;width:min(100%,260px);margin:0 auto;aspect-ratio:9/16;border-radius:16px;background:var(--t06);box-shadow:0 0 0 1px var(--t10)}
