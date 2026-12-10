@@ -59,11 +59,14 @@
         <div class="st"><span class="small">best score</span><b class="num" id="introTotal">0</b></div>
       </div>
       <div class="spacer"></div>
-      <p class="small" style="margin:0 0 14px">Swipe to steer. On desktop, use the arrow keys. <button class="linkish" data-go="leaders" id="introLb" hidden>view leaderboard</button></p>
+      <p class="small" style="margin:0 0 14px">Swipe to steer. On desktop, use the arrow keys.</p>
       <div class="row">
         <button class="cb" id="playBtn" data-act="start" aria-label="start run 1"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg></button>
         <div><div style="font-weight:500;letter-spacing:-.02em" id="playLabel">start run 1</div><div class="small" id="playSub">5 runs left</div></div>
-        <button class="cb ghost" data-go="how" aria-label="How to play" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9.2 9a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1.1-1.3 2v.6"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></button>
+        <div class="cbs">
+          <button class="cb ghost" data-go="leaders" id="introLb" aria-label="View leaderboard" title="Leaderboard" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 20V9.5h5V20M4.5 20v-6h5M14.5 20v-4h5v4M3.5 20h17"/></svg></button>
+          <button class="cb ghost" data-go="how" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9.2 9a2.9 2.9 0 1 1 4.1 2.6c-.8.4-1.3 1.1-1.3 2v.6"/><circle cx="12" cy="17.6" r=".6" fill="currentColor"/></svg></button>
+        </div>
       </div>
     </section>
 

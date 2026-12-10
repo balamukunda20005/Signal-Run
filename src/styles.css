@@ -49,6 +49,9 @@ h2.big{font-size:clamp(52px,14vw,80px);font-weight:500;letter-spacing:-.06em;lin
 .cb:hover{transform:scale(1.05)}
 .cb svg{width:22px;height:22px}
 .cb.ghost{background:var(--t10);color:var(--ci)}
+.cbs{margin-left:auto;display:flex;gap:10px;flex:none}
+.cb[hidden]{display:none}
+@media (max-width:380px){.cbs .cb{width:52px;height:52px}}
 .wpill{height:44px;padding:0 20px;border-radius:999px;background:var(--btn);color:var(--btni);font-size:14px;font-weight:500}
 .wpill.ghost{background:var(--t10);color:var(--ci)}
 .spacer{flex:1;min-height:24px}

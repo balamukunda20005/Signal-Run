@@ -736,17 +736,24 @@ async function renderLeaders() {
   try {
     const b = await api.leaderboard();
     $('#lbList').innerHTML = b.top.length
-      ? `<div class="lbrow lbhead small"><span>rank</span><span>player</span><span>Rings</span><span>score</span></div>`
+      ? `<div class="lbrow lbhead small"><span>Rank</span><span>Player</span><span>Rings</span><span>Score</span></div>`
         + b.top.map(l => `<div class="lbrow${l.rank <= 5 ? ' top' : ''}"><span class="num">${l.rank}</span><span class="lbname">${esc(l.name)}</span><span class="rings mini3">${ringsHtml(l.ringNames)}</span><span class="num">${l.score.toLocaleString()}</span></div>`).join('')
       : '<p class="small">No runs yet. Be the first.</p>';
     if (CLOSES_AT && b.closesAt && Date.parse(CLOSES_AT) !== Date.parse(b.closesAt)) console.warn('[Signal Run] VITE_CLOSES_AT and the server CLOSES_AT differ', CLOSES_AT, b.closesAt);
     const closes = closingDate(CLOSES_AT || b.closesAt || '');
     if (closes) $('#lbClose').textContent = `Competition closes ${closes}.`;
   } catch (e) { $('#lbList').innerHTML = `<p class="small">${esc((e as Error).message)}</p>`; }
-  const br = bestRun();
-  $('#lbMe').innerHTML = store.token && me
-    ? `<span class="small">your rank: <b class="num">${me.rank ? '#' + me.rank : '–'}</b></span><span class="small">your best run: ${br ? `${br.rings}/4 Rings · ${br.score.toLocaleString()} points` : 'no runs yet'}</span>`
+  // Players in the top 100 already see themselves in the list, so the line below it is only for everyone else:
+  // ranks 101–500 as "top 200…500", beyond that as a percentage of all players.
+  const br = bestRun(), band = store.token && me ? rankBand(me.rank, me.players) : '';
+  $('#lbMe').innerHTML = band && br
+    ? `<span class="small">You’re in the <b class="num">${band}</b>.</span><span class="small">Your best run: ${br.rings}/4 Rings · ${br.score.toLocaleString()} points</span>`
     : '';
+}
+function rankBand(rank: number | null, players: number): string {
+  if (!rank || rank <= 100) return '';
+  if (rank <= 500) return `top ${Math.ceil(rank / 100) * 100}`;
+  return `top ${Math.max(1, Math.ceil(rank / Math.max(players, rank) * 100))}% of players`;
 }
 
 // ---------- entering the competition (online only) ----------
