@@ -8,3 +8,4 @@ worker/.dev.vars
 .env.*
 !.env.example
 .DS_Store
+*.pdf
