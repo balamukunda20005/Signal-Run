@@ -1,0 +1,35 @@
+{
+  "name": "signal-run",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Signal Run by Ultrahuman: the game (Vite + TypeScript), the shared game rules and the competition backend (Cloudflare Worker + D1).",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "build:preview": "vite build --mode preview && node scripts/inline-icons.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p worker/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "api:dev": "wrangler dev --config worker/wrangler.toml --local --port 8787",
+    "api:migrate:local": "wrangler d1 migrations apply signal-run --local --config worker/wrangler.toml",
+    "api:migrate": "wrangler d1 migrations apply signal-run --remote --config worker/wrangler.toml",
+    "api:deploy": "wrangler deploy --config worker/wrangler.toml",
+    "bot": "node --experimental-strip-types tests/bot.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@fontsource/geist-sans": "^5.1.2",
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.0.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "workerd@1.20261207.1": true,
+    "fsevents@2.3.3": true
+  }
+}

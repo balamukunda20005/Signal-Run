@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "game-local-api-testkey",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["VITE_API_BASE=http://localhost:8787", "VITE_TURNSTILE_SITEKEY=1x00000000000000000000AA", "VITE_CLOSES_AT=2026-12-31T23:59:59+05:30", "npx", "vite", "--port", "5174", "--strictPort", "--bypass-lock"],
+      "port": 5174
+    }
+  ]
+}
