@@ -732,7 +732,9 @@ $('#resetBtn').addEventListener('click', () => { newSession(); S = null; mode = 
 
 // ---------- leaderboard ----------
 async function renderLeaders() {
-  $('#lbLede').textContent = SHOW_PRIZE ? 'Finish in the top five to win an Ultrahuman Ring PRO.' : 'Most Rings in one run, then the highest score.';
+  // Only the prize line sits under the tagline; without it (prize hidden) the space stays empty.
+  $('#lbLede').textContent = SHOW_PRIZE ? 'Finish in the top five to win an Ultrahuman Ring PRO.' : '';
+  $('#lbLede').hidden = !SHOW_PRIZE;
   $('#lbList').innerHTML = '<p class="small">Loading…</p>';
   try {
     const b = await api.leaderboard();
