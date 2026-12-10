@@ -30,6 +30,7 @@ shared/rules.ts      every number that decides a run (speeds, Ring gaps, booster
 shared/sim.ts        the whole game without drawing: deterministic Sim class, seeded RNG (sfc32), replay(), validMoves(), better()
 src/main.ts          the browser game: canvas drawing, input, sounds, pages, onboarding, entry form, leaderboard, API sync
 src/api.ts           API client; ONLINE = !!VITE_API_BASE (empty → fully offline build)
+src/analytics.ts     GA4 (gtag.js), loaded only when VITE_GA_ID is set; track() / trackPage()
 src/styles.css       all CSS (design tokens, light/dark via light-dark(), animations)
 src/assets.json      27 signal SVGs (badges) + 3 booster colours/glyphs
 index.html           markup for every page/section (sections toggled by show(id))
@@ -44,7 +45,7 @@ tests/api.e2e.ts     35 end-to-end API checks (repeatable; unique emails per run
 tests/load.ts        load test (PLAYERS, CONCURRENCY, RUNS env vars)
 scripts/inline-icons.mjs  inlines icons into the single-file preview build
 vite.config.ts       normal build = PWA (dist/); --mode preview = one self-contained file (dist-preview/index.html)
-.env.example         VITE_API_BASE, VITE_GAME_URL, VITE_SHOW_PRIZE, VITE_TURNSTILE_SITEKEY, VITE_CLOSES_AT
+.env.example         VITE_API_BASE, VITE_GAME_URL, VITE_SHOW_PRIZE, VITE_TURNSTILE_SITEKEY, VITE_CLOSES_AT, VITE_GA_ID
 ```
 
 ## Commands
@@ -103,6 +104,13 @@ Local testing gotchas:
   - online: sends it with `ended:'reload'`;
   - offline: replays it locally and records it.
 - **Offline compete** (the preview build): seeds are local, and there's a testing reset ("testing only: start a new set of 5 runs"). The reset is hidden whenever `ONLINE`.
+
+### Analytics (src/analytics.ts)
+- **Google Analytics 4**, the Ultrahuman web team's tool (chosen 10 Dec so the game shows in their dashboards). Off unless `VITE_GA_ID` is set at build time; with no ID nothing is loaded.
+- **Not live yet:** needs a GA4 measurement ID from the web team, and Legal's OK on the privacy wording first (GA4 uses cookies; whether a consent banner is needed is Legal's call).
+- Page views are sent by hand on each `show()` (GA4's automatic ones are off), with the full address so `utm_` tags reach campaign reports. Page names: home, game, results, my runs, how to play, terms, entry form, leaderboard.
+- Events: `tutorial_step` {step}, `tutorial_complete`, `sign_up` {method: compete}, `run_start` {mode, run_number}, `run_end` {mode, score, rings, signals, ended, seconds}, `ring_collect` {ring, count, mode}, `share_open`, `share` {method: share_sheet | save_image}.
+- **Never send names, emails, tokens or run IDs.** Dev builds send to GA4 DebugView (`debug_mode`). Test with the `game-offline-ga` preview (placeholder ID `G-TEST000000`) and read `window.dataLayer`.
 
 ### Server (worker/src/index.ts, Cloudflare Workers + D1)
 | Route | Does |
@@ -234,6 +242,7 @@ Local testing gotchas:
 11. **Name moderation:** the blocklist in the worker is short. Review leaderboard names, and use `/api/admin/rename` or `/api/admin/ban` as needed. Renaming to a name another player holds returns 409 `name_taken` (fixed 10 Dec).
 12. **npm audit:** 4 moderate advisories in glob/minimatch through vite-plugin-pwa → workbox-build. They're build-time only and not shipped. **Don't** run `npm audit fix --force`; it flip-flops the vite-plugin-pwa version. Wait for an upstream update.
 13. ~~**Version control.**~~ Done 10 Dec: private GitHub repo `balamukunda20005/Signal-Run` (branch `main`), owned by Mukund's work GitHub account. The repo uses the **SHA-256** object format, so clone it with a recent git (2.45+). Before launch, transfer it to Ultrahuman's GitHub organisation if engineering or IT asks (the history moves with it). Secrets are not in the repo: `worker/.dev.vars` and `.env.*` (except `.env.example`) are ignored.
+14. **Analytics:** get the GA4 measurement ID from the web team, get Legal's OK on the privacy wording (and any consent banner), then set `VITE_GA_ID` in `.env.production`, rebuild and redeploy.
 
 ## Rules for changing things
 - **Changing anything in shared/** (rules or the order of RNG use): bump `RULES_VERSION`, rerun `npm test`, and never do it while the competition is open. In-flight runs are refused with `rules_changed`.

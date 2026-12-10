@@ -9,6 +9,8 @@ import ASSETS from './assets.json';
 import { Sim, replay, historyOf, newSeed, better, dirOf, type Dir, type Move, type History, type SimEvent, type BoostItem, type RingItem } from '../shared/sim.ts';
 import { COLS, ROWS, COMPETE_RUNS as TRIES, RING_COUNT as RING_N, type RingName, type BoostType } from '../shared/rules.ts';
 import { api, ONLINE, setToken, ApiError, type Me, type ServerRun } from './api.ts';
+import { initAnalytics, track, trackPage } from './analytics.ts';
+initAnalytics();   // does nothing unless VITE_GA_ID is set
 
 // ---------- data ----------
 const BADGES: { id: string; color: string; svg: string }[] = ASSETS.badges;
@@ -125,6 +127,7 @@ function syncHash(id: string, replace?: boolean) {
   if (want === cur) return;
   try { const url = want ? '#' + want : location.pathname + location.search; replace ? history.replaceState(null, '', url) : history.pushState(null, '', url); } catch (e) { /* sandboxed */ }
 }
+const PAGE_NAME: Record<string, string> = { intro: 'home', game: 'game', over: 'results', session: 'my runs', how: 'how to play', terms: 'terms', enter: 'entry form', leaders: 'leaderboard' };   // names shown in GA4
 const inTry = () => !!S && !S.over && ['play', 'pause', 'count'].includes(mode);
 function show(id: string, fromPop?: boolean) {
   if ((mode === 'play' || mode === 'count') && id !== 'game') pause(true);
@@ -144,6 +147,7 @@ function show(id: string, fromPop?: boolean) {
   document.documentElement.classList.toggle('ingame', id === 'game');   // no pull-to-refresh or page scroll while playing
   if (id === 'game') requestAnimationFrame(resize);
   if (!fromPop) syncHash(id, id === 'over');
+  trackPage(PAGE_NAME[id] || id);   // after the address changes, so GA4 records the right one
   closeMenu();
 }
 const ringSvg = (r: { name?: string; a: string } | null, size = 22) => `<svg viewBox="-1 -1 20 20" width="${size}" height="${size}" aria-hidden="true">${r ? `<path d="${RING_D}" fill-rule="evenodd" fill="${r.a}"${r.name === 'black' ? ' style="stroke:var(--edge)" stroke-width=".7"' : r.name === 'silver' ? ' style="stroke:var(--sedge)" stroke-width=".6"' : ''}/>` : `<circle cx="9" cy="9" r="8" fill="none" style="stroke:var(--dash)" stroke-width="1.2" stroke-dasharray="2.2 2.2"/>`}</svg>`;   // empty slot = dashed outline
@@ -230,6 +234,7 @@ async function newTry() {
     praised: 1, at: Date.now(), eatFx: null, els: new Map(), lastSave: 0, lastCkpt: 0,
   };
   if (comp) { ss.live = { runId, seed, hist, moves: [], steps: 0, at: S.at }; save(); }   // practice runs are not tracked
+  track('run_start', comp ? { mode: 'compete', run_number: t + 1 } : { mode: 'practice' });
   $('#hudLeft').textContent = comp ? `run ${t + 1} of 5` : 'practice';
   $('#hudRings').innerHTML = ringsHtml([]); $('#hudRings').setAttribute('aria-label', '0/4 Rings collected');
   mode = 'count'; $('#veil').hidden = true; updateHud(); show('game'); refreshChrome();
@@ -354,6 +359,7 @@ function onEvent(e: SimEvent) {
     case 'ringTake': {
       const it = e.ring, r = ringLook(it.name), n = e.count;
       dropItem(it, 'gone'); floatText(it.x + .5, it.y + .5, '+500', true);
+      track('ring_collect', { ring: it.name, count: n, mode: R.comp ? 'compete' : 'practice' });
       buzz(e.all ? [60, 40, 60, 40, 180] : [40, 30, 80]);
       confetti(it.x, it.y, e.all ? ['#B4BCC4', '#D9A43C', '#2C2C30', '#857D72', '#C83194', '#31C8BE'] : [r.a, r.s, r.c], e.all ? 40 : 18);
       if (e.all) { toast('All four Ultrahuman Rings collected. Keep scoring!'); card.classList.remove('glow'); void card.offsetWidth; card.classList.add('glow'); }
@@ -383,6 +389,7 @@ function endTry(how: 'crash' | 'quit') {
   const R = S; R.over = true; mode = 'over';
   const ss = store.sess, P = store.prac, prevBest = R.comp ? bestRun() : P.best;
   const res = R.sim.result(), run = asRec(res, R.at, how);
+  track('run_end', { mode: R.comp ? 'compete' : 'practice', score: res.score, rings: res.rings, signals: res.eaten, ended: how, seconds: Math.round(res.timeMs / 1000) });
   if (R.comp) {
     ss.runs.push(run); ss.live = null; if (ss.runs.length >= TRIES) ss.done = true;
     if (ONLINE && R.runId) { store.pending = { runId: R.runId, moves: R.moves, steps: res.steps, ended: how, claimed: res.score }; flushPending(); }
@@ -827,16 +834,18 @@ async function openShare() {
   } catch (e) { $('#copied').textContent = (e as Error).message; return; }
   $('#shareGo').textContent = navigator.canShare && navigator.canShare({ files: [shareFile] }) ? 'share' : 'save image';
   ($('#shareDlg') as HTMLDialogElement).showModal();
+  track('share_open');
 }
 $('#shareGo').addEventListener('click', async () => {
   const br = bestRun(); if (!br || !shareFile) return;
   const file = shareFile, txt = shareText(br);
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: txt }); ($('#shareDlg') as HTMLDialogElement).close(); }
+    try { await navigator.share({ files: [file], text: txt }); ($('#shareDlg') as HTMLDialogElement).close(); track('share', { method: 'share_sheet', content_type: 'result_card' }); }
     catch (e) { if ((e as Error).name !== 'AbortError') $('#shareMsg').textContent = 'Sharing didn’t work. Try saving the image instead.'; }
     return;
   }
   // computers and browsers that can't share images: save the image and copy the text
+  track('share', { method: 'save_image', content_type: 'result_card' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   try { await navigator.clipboard.writeText(txt); $('#shareMsg').textContent = 'Image saved. Text copied too.'; }
   catch (e) { $('#shareMsg').textContent = 'Image saved.'; }
@@ -936,6 +945,7 @@ $('#enterForm').addEventListener('submit', async (e: Event) => {
   try {
     const r = await api.enter({ name, email, adult, terms: TERMS_V, turnstile: tsToken || undefined, device: store.device! });
     store.token = r.token; setToken(r.token); store.me = { name: r.me.name }; save();
+    track('sign_up', { method: 'compete' });   // GA4's standard event for a new entry (also fires when an email brings an entry back)
     if (r.me.name.toLowerCase() !== name.replace(/\s+/g, ' ').toLowerCase()) toast(`Welcome back. You entered as ${r.me.name}.`, true);   // same email, earlier name
     applyMe(r.me);
     show('intro');
@@ -984,6 +994,7 @@ function openOnboarding(at = 0, after: (() => void) | null = null) {
 function renderOb() {
   const st = OB_STEPS[obI], n = OB_STEPS.length, agreed = store.ob.terms === TERMS_V;
   $('#obCount').textContent = `${obI + 1} of ${n}`;
+  track('tutorial_step', { step: obI + 1 });   // shows where players drop out of the guide
   $('#obProg').innerHTML = OB_STEPS.map((_, i) => `<i class="${i <= obI ? 'on' : ''}"></i>`).join('');
   $('#obTitle').textContent = st.title; $('#obBody').innerHTML = st.body;
   $('#obArt').hidden = !st.art; $('#obArt').innerHTML = st.art ? st.art() : '';
@@ -1000,6 +1011,7 @@ function obGo(d: number) {
   if (d > 0 && st.terms) {
     if (!$('#obAgree').checked) return;
     store.ob.terms = TERMS_V; store.ob.termsAt = new Date().toISOString(); store.ob.done = true; save();
+    track('tutorial_complete');
     $('#ob').hidden = true;
     const after = obAfter; obAfter = null;
     if (after) after();

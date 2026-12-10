@@ -28,6 +28,20 @@
         "--bypass-lock"
       ],
       "port": 5175
+    },
+    {
+      "name": "game-offline-ga",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "VITE_GA_ID=G-TEST000000",
+        "npx",
+        "vite",
+        "--port",
+        "5176",
+        "--strictPort",
+        "--bypass-lock"
+      ],
+      "port": 5176
     }
   ]
 }
