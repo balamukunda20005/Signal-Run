@@ -179,7 +179,7 @@ function renderIntro() {
   $('#ringSlots').setAttribute('aria-label', `Best run: ${br ? br.rings : 0}/4 Rings collected`);
   $('#introTotal').textContent = br ? br.score.toLocaleString() : '0';
   const needsEntry = comp && ONLINE && !store.token, shut = comp && !ss.done ? notOpen() : null;
-  $('#playLabel').textContent = comp ? (ss.done ? 'view final result' : shut === 'closed' ? 'competition closed' : shut === 'soon' ? 'opens soon' : needsEntry ? 'enter the competition' : `start run ${used + 1}`) : 'start practice';
+  $('#playLabel').textContent = comp ? (ss.done ? 'view final result' : shut === 'closed' ? 'competition closed' : shut === 'soon' ? 'opens soon' : needsEntry ? 'enter the competition' : 'let’s play') : 'start practice';
   $('#playSub').textContent = comp ? (ss.done ? 'All five runs complete.' : shut === 'closed' ? 'Thanks for playing. Practice stays open.' : shut === 'soon' ? 'Practice while you wait.' : `${TRIES - used} ${TRIES - used === 1 ? 'run' : 'runs'} left`) : 'unlimited runs';
   $('#playBtn').setAttribute('aria-label', $('#playLabel').textContent);
   $('#introLb').hidden = !(comp && ONLINE);
